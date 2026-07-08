@@ -1,11 +1,15 @@
 package parser
 
 import (
+	"che168-parser/internal/scraper"
+	"log"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"che168-parser/internal/models"
+
+	"github.com/PuerkitoBio/goquery"
 )
 
 var (
@@ -123,6 +127,85 @@ func ParseFromInnerText(text string) (*models.CarInfo, error) {
 	}
 
 	return car, nil
+}
+func ParseFromPageData(data *scraper.PageData) (*models.CarInfo, error) {
+	car, err := ParseFromInnerText(data.InnerText)
+	if err != nil {
+		return nil, err
+	}
+	car.Images = extractImages(data.HTML)
+	return car, nil
+}
+func extractImages(html string) []string {
+	var images []string
+	doc, err := goquery.NewDocumentFromReader(strings.NewReader(html))
+	if err != nil {
+		log.Println("extractImages: failed to parse HTML:", err)
+		return images
+	}
+
+	// Селекторы галереи (типичные для che168)
+	gallerySelectors := []string{
+		".car-pic img",
+		".pic-list img",
+		".img-list img",
+		".gallery img",
+		".swiper-slide img",
+		".carousel img",
+		".slide img",
+	}
+
+	seen := make(map[string]bool)
+	for _, sel := range gallerySelectors {
+		doc.Find(sel).Each(func(i int, s *goquery.Selection) {
+			src, _ := s.Attr("data-src")
+			if src == "" {
+				src, _ = s.Attr("src")
+			}
+			if src == "" || strings.Contains(src, "icon") || strings.Contains(src, "logo") || strings.Contains(src, "button") {
+				return
+			}
+			if strings.HasPrefix(src, "//") {
+				src = "https:" + src
+			}
+			if !strings.HasPrefix(src, "http") || (!strings.Contains(src, "autoimg.cn") && !strings.Contains(src, "2sc") && !strings.Contains(src, "escimg")) {
+				return
+			}
+			if !seen[src] {
+				seen[src] = true
+				images = append(images, src)
+			}
+		})
+		if len(images) > 0 {
+			break // нашли в галерее, дальше не ищем
+		}
+	}
+
+	// Запасной вариант: все img с фильтрацией
+	if len(images) == 0 {
+		doc.Find("img").Each(func(i int, s *goquery.Selection) {
+			src, _ := s.Attr("data-src")
+			if src == "" {
+				src, _ = s.Attr("src")
+			}
+			if src == "" || strings.Contains(src, "icon") || strings.Contains(src, "logo") || strings.Contains(src, "button") {
+				return
+			}
+			if strings.HasPrefix(src, "//") {
+				src = "https:" + src
+			}
+			if !strings.HasPrefix(src, "http") || (!strings.Contains(src, "autoimg.cn") && !strings.Contains(src, "2sc") && !strings.Contains(src, "escimg")) {
+				return
+			}
+			if !seen[src] {
+				seen[src] = true
+				images = append(images, src)
+			}
+		})
+	}
+
+	log.Printf("extractImages: found %d images", len(images))
+	return images
 }
 
 // cleanDuplicateBrands убирает повторяющиеся названия марок

@@ -1,0 +1,73 @@
+openapi: 3.0.3
+info:
+  title: Парсер che168.com
+  description: |
+    Получает информацию об автомобиле по ссылке на объявление.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+paths:
+  /parse:
+    get:
+      summary: Получить данные об автомобиле
+      parameters:
+        - name: url
+          in: query
+          required: true
+          schema:
+            type: string
+            example: https://www.che168.com/dealer/335626/58876140.html
+      responses:
+        '200':
+          description: Успешный ответ
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CarInfo'
+        '400':
+          description: Отсутствует параметр 'url'
+        '500':
+          description: Ошибка парсинга
+components:
+  schemas:
+    CarInfo:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Название модели
+        price_yuan:
+          type: integer
+          description: Цена в юанях
+        mileage_km:
+          type: integer
+          description: Пробег в км
+        first_reg:
+          type: string
+          description: Дата первой регистрации
+        fuel_type:
+          type: string
+          description: Тип топлива
+        transmission:
+          type: string
+          description: Коробка передач
+        color:
+          type: string
+          description: Цвет
+        city:
+          type: string
+          description: Город
+        engine:
+          type: string
+          description: Объём и мощность двигателя
+        horsepower:
+          type: string
+          description: Мощность (если извлечена)
+        images:
+          type: array
+          items:
+            type: string
+          description: Ссылки на фотографии автомобиля
+        url:
+          type: string
+          description: Исходная ссылка
